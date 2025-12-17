@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Resource Request / Demand Form</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body { font-family: "Segoe UI", Arial, sans-serif; background:#f5f7fb; margin:0; }
+.container {
+    max-width: 1000px; margin:40px auto; background:#fff;
+    padding:30px; border-radius:10px;
+    box-shadow:0 8px 20px rgba(0,0,0,.08);
+}
+h2 { text-align:center; color:#1f3c88; margin-bottom:25px; }
+.form-grid {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
+    gap:20px;
+}
+.form-group { display:flex; flex-direction:column; }
+label { font-weight:600; margin-bottom:6px; font-size:14px; }
+input, select {
+    padding:10px; border:1px solid #dcdfe6;
+    border-radius:6px; font-size:14px;
+}
+input[readonly] { background:#f0f0f0; }
+.total-work { background:#eef2ff; font-weight:bold; color:#1f3c88; }
+.actions {
+    display:flex; justify-content:flex-end; gap:15px; margin-top:30px;
+}
+button {
+    padding:10px 18px; border:none; border-radius:6px;
+    cursor:pointer; font-weight:600;
+}
+.generate { background:#1f3c88; color:#fff; }
+.save { background:#28a745; color:#fff; }
+.info-box {
+    margin-top:20px; padding:12px;
+    background:#f1f5ff; border-left:4px solid #1f3c88;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<h2>Resource Request / Resource Demand Form</h2>
+
+<form id="resourceForm">
+<div class="form-grid">
+
+<div class="form-group">
+<label>Department</label>
+<input type="text" value="1023" readonly>
+</div>
+
+<div class="form-group">
+<label>Object Type</label>
+<select id="objectType" required>
+<option value="">Select</option>
+<option>CAPEX</option>
+<option>OPEX</option>
+<option>Customer Projects</option>
+<option>Object</option>
+</select>
+</div>
+
+<div class="form-group">
+<label>Project Definition</label>
+<input type="text" id="projectDefinition" required>
+</div>
+
+<div class="form-group">
+<label>WBS Code</label>
+<select id="wbsCode" required disabled>
+<option value="">Enter Project Definition first</option>
+</select>
+</div>
+
+<div class="form-group">
+<label>Order Number</label>
+<input type="text" id="orderNumber" readonly>
+</div>
+
+<div class="form-group">
+<label>Craft / Helper Type</label>
+<select id="craft" required>
+<option value="">Select</option>
+<option>Helper</option>
+<option>Painter</option>
+<option>Electrician</option>
+<option>Plumber</option>
+<option>Garden Worker</option>
+</select>
+</div>
+
+<div class="form-group">
+<label>Quantity (No. of Persons)</label>
+<input type="number" id="quantity" min="1" required>
+</div>
+
+<div class="form-group">
+<label>Number of Days</label>
+<input type="number" id="days" min="1" required>
+</div>
+
+<div class="form-group">
+<label>Work Center (Hours)</label>
+<select id="workCenter" required>
+<option value="">Select</option>
+<option value="8">8 Hours</option>
+<option value="10">10 Hours</option>
+</select>
+</div>
+
+<div class="form-group">
+<label>Total Work (in hours)</label>
+<input type="number" id="totalWork" class="total-work" readonly>
+</div>
+
+<div class="form-group">
+<label>Requested On</label>
+<input type="datetime-local" id="requestedOn" readonly>
+</div>
+
+<div class="form-group">
+<label>Requested From</label>
+<input type="date" id="requestedFrom" required>
+</div>
+
+</div>
+
+<div class="actions">
+<button type="button" class="generate" onclick="generateRequest()">Generate Request Number</button>
+<button type="submit" class="save">Save</button>
+</div>
+
+<div id="info" class="info-box" style="display:none;"></div>
+</form>
+</div>
+
+<script>
+let generatedRequestNumber = "";
+let generatedPersonId = "";
+
+const projectDef = document.getElementById("projectDefinition");
+const wbsSelect = document.getElementById("wbsCode");
+const orderNumber = document.getElementById("orderNumber");
+
+function generateWbsCodes(project) {
+    return Array.from({length:4}, () =>
+        `${project}-WBS-${Math.floor(1000+Math.random()*9000)}`
+    );
+}
+
+projectDef.addEventListener("change", () => {
+    wbsSelect.innerHTML = "";
+    wbsSelect.disabled = true;
+    orderNumber.value = "";
+
+    if (!projectDef.value.trim()) {
+        wbsSelect.innerHTML = "<option>Enter Project Definition first</option>";
+        return;
+    }
+
+    wbsSelect.innerHTML = "<option value=''>Select WBS Code</option>";
+    generateWbsCodes(projectDef.value).forEach(wbs => {
+        const o = document.createElement("option");
+        o.value = wbs; o.textContent = wbs;
+        wbsSelect.appendChild(o);
+    });
+    wbsSelect.disabled = false;
+});
+
+wbsSelect.addEventListener("change", () => {
+    if (wbsSelect.value)
+        orderNumber.value = `ORD-${Math.floor(100000+Math.random()*900000)}`;
+});
+
+const quantity = document.getElementById("quantity");
+const days = document.getElementById("days");
+const workCenter = document.getElementById("workCenter");
+const totalWork = document.getElementById("totalWork");
+
+function calculateTotalWork() {
+    const q = parseInt(quantity.value);
+    const d = parseInt(days.value);
+    const wc = parseInt(workCenter.value);
+    if (isNaN(q)||isNaN(d)||isNaN(wc)) { totalWork.value=""; return; }
+    totalWork.value = q * d * wc;
+}
+quantity.oninput = days.oninput = () => calculateTotalWork();
+workCenter.onchange = () => calculateTotalWork();
+
+(function setRequestedOn() {
+    const now = new Date();
+    const local = new Date(now.getTime() - now.getTimezoneOffset()*60000)
+                    .toISOString().slice(0,16);
+    document.getElementById("requestedOn").value = local;
+})();
+
+function generateRequest() {
+    generatedRequestNumber = `RR-${Date.now()}-${Math.floor(Math.random()*1000)}`;
+    generatedPersonId = `EMP-${Math.floor(1000+Math.random()*9000)}`;
+    info.style.display="block";
+    info.innerHTML = `<b>Request Number:</b> ${generatedRequestNumber}<br>
+                      <b>Generated By (Person ID):</b> ${generatedPersonId}`;
+}
+
+document.getElementById("resourceForm").addEventListener("submit", e => {
+    e.preventDefault();
+    if (!generatedRequestNumber) {
+        alert("Please generate Request Number before saving.");
+        return;
+    }
+
+    sessionStorage.setItem("resourceRequest", JSON.stringify({
+        requestNumber: generatedRequestNumber,
+        personId: generatedPersonId,
+        department:"1023",
+        objectType: objectType.value,
+        projectDefinition: projectDef.value,
+        wbsCode: wbsSelect.value,
+        orderNumber: orderNumber.value,
+        craft: craft.value,
+        quantity: quantity.value,
+        days: days.value,
+        workCenter: workCenter.value,
+        totalWork: totalWork.value,
+        requestedOn: requestedOn.value,
+        requestedFrom: requestedFrom.value,
+        status:"PENDING_HOD_APPROVAL"
+    }));
+
+    window.location.href="hod-review.html";
+});
+</script>
+
+</body>
+</html>
